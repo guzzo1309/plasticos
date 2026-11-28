@@ -63,19 +63,93 @@ const materialOptions = ["ABS", "Poliuretano", "Otra formulación"];
 const quoteEmail = import.meta.env.VITE_QUOTE_EMAIL ?? "";
 const quoteWhatsapp = (import.meta.env.VITE_QUOTE_WHATSAPP ?? "").replace(/\D/g, "");
 
+function blendColor(hex: string, amount: number) {
+  const value = hex.replace("#", "");
+  const channels = [0, 2, 4].map((index) => Number.parseInt(value.slice(index, index + 2), 16));
+  const target = amount > 0 ? 255 : 0;
+  return `#${channels.map((channel) => Math.round(channel + (target - channel) * Math.abs(amount)).toString(16).padStart(2, "0")).join("")}`;
+}
+
+function normalizeHexColor(value: string) {
+  const trimmed = value.trim();
+  const candidate = trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
+  return /^#[\da-f]{6}$/i.test(candidate) ? candidate.toUpperCase() : null;
+}
+
+function ProductModel({ productId, color, transparent }: { productId: ProductId; color: string; transparent: boolean }) {
+  const shadow = blendColor(color, -0.38);
+  const highlight = blendColor(color, 0.42);
+  const fillOpacity = transparent ? 0.58 : 1;
+
+  return (
+    <svg className="product-model" viewBox="0 0 320 280" role="img" aria-label="Vista previa tridimensional de la pieza">
+      <defs>
+        <linearGradient id="model-body" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor={shadow} />
+          <stop offset=".22" stopColor={color} />
+          <stop offset=".48" stopColor={highlight} />
+          <stop offset=".74" stopColor={color} />
+          <stop offset="1" stopColor={shadow} />
+        </linearGradient>
+        <linearGradient id="model-top" x1="0" x2=".8" y1="0" y2="1">
+          <stop offset="0" stopColor={highlight} />
+          <stop offset="1" stopColor={color} />
+        </linearGradient>
+        <filter id="model-shadow" x="-40%" y="-40%" width="180%" height="200%">
+          <feGaussianBlur stdDeviation="8" />
+        </filter>
+      </defs>
+      <ellipse cx="160" cy="247" rx="82" ry="13" fill="#050c1c" opacity=".32" filter="url(#model-shadow)" />
+      {productId === "cups" ? (
+        <g className="model-shape" fillOpacity={fillOpacity}>
+          <path d="M82 67h156l-18 151c-2 17-18 29-35 29h-50c-17 0-33-12-35-29L82 67Z" fill="url(#model-body)" stroke={shadow} strokeWidth="3" />
+          <ellipse cx="160" cy="68" rx="78" ry="23" fill="url(#model-top)" stroke={highlight} strokeWidth="4" />
+          <ellipse cx="160" cy="69" rx="65" ry="14" fill="#f4f4f0" fillOpacity={transparent ? ".22" : ".14"} />
+          <path d="M102 103 116 216M218 103l-14 113" stroke={highlight} strokeOpacity=".45" strokeWidth="4" strokeLinecap="round" />
+          <path d="M112 219c24 16 72 16 96 0" fill="none" stroke={shadow} strokeOpacity=".55" strokeWidth="5" />
+        </g>
+      ) : productId === "cooler-bushings" ? (
+        <g className="model-shape" fillOpacity={fillOpacity}>
+          <path d="M75 111c0-34 38-61 85-61s85 27 85 61v75c0 34-38 61-85 61s-85-27-85-61v-75Z" fill="url(#model-body)" stroke={shadow} strokeWidth="3" />
+          <ellipse cx="160" cy="111" rx="85" ry="61" fill="url(#model-top)" stroke={highlight} strokeWidth="4" />
+          <ellipse cx="160" cy="111" rx="42" ry="29" fill="#0b1735" stroke={shadow} strokeWidth="4" />
+          <path d="M118 112c2 12 20 22 42 22s40-10 42-22v67c-2 13-20 23-42 23s-40-10-42-23v-67Z" fill="#0b1735" fillOpacity=".5" />
+          <path d="M88 183c4 24 35 44 72 47M232 183c-4 24-35 44-72 47" fill="none" stroke={highlight} strokeOpacity=".5" strokeWidth="4" />
+        </g>
+      ) : (
+        <g className="model-shape" fillOpacity={fillOpacity}>
+          <path d="M83 76c0-13 34-25 77-25s77 12 77 25v120c0 17-34 31-77 31s-77-14-77-31V76Z" fill="url(#model-body)" stroke={shadow} strokeWidth="3" />
+          <ellipse cx="160" cy="76" rx="77" ry="25" fill="url(#model-top)" stroke={highlight} strokeWidth="4" />
+          <ellipse cx="160" cy="77" rx="57" ry="15" fill={shadow} fillOpacity=".38" />
+          <path d="M84 102c31 18 121 18 152 0M84 114c31 18 121 18 152 0M84 164c31 18 121 18 152 0M84 176c31 18 121 18 152 0" fill="none" stroke={highlight} strokeOpacity=".62" strokeWidth="3" />
+          <path d="M105 88v99M215 88v99" stroke="#fff" strokeOpacity=".29" strokeWidth="5" strokeLinecap="round" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
 function App() {
   const [selectedProductId, setSelectedProductId] = useState<ProductId>("spray-caps");
   const [material, setMaterial] = useState(materialOptions[0]);
   const [color, setColor] = useState(colorOptions[0]);
-  const [customColor, setCustomColor] = useState("#DEEF00");
+  const [customColor, setCustomColor] = useState(colorOptions[0].value);
+  const [colorCode, setColorCode] = useState(colorOptions[0].value);
+  const [colorMode, setColorMode] = useState<"single" | "monochromatic">("single");
   const [isCustomColor, setIsCustomColor] = useState(false);
+  const [isCreated, setIsCreated] = useState(false);
+  const [creationKey, setCreationKey] = useState(0);
   const [quantity, setQuantity] = useState("");
   const [company, setCompany] = useState("");
   const [otherProductDetails, setOtherProductDetails] = useState("");
   const [formMessage, setFormMessage] = useState("");
 
   const product = products.find((item) => item.id === selectedProductId) ?? products[0];
-  const chosenColor = isCustomColor ? `Color a medida (${customColor.toUpperCase()})` : color.name;
+  const baseColor = isCustomColor ? customColor : color.value === "transparent" ? "#FFFFFF" : color.value;
+  const monochromaticColors = [-0.46, -0.25, 0, 0.24, 0.47].map((amount) => blendColor(baseColor, amount));
+  const chosenColor = isCustomColor
+    ? `${colorMode === "monochromatic" ? "Gama monocromática" : "Color a medida"} (${customColor.toUpperCase()})`
+    : color.name;
 
   const message = useMemo(() => {
     const lines = [
@@ -102,6 +176,54 @@ function App() {
   function chooseProduct(id: ProductId) {
     setSelectedProductId(id);
     setFormMessage("");
+    setIsCreated(false);
+  }
+
+  function choosePresetColor(option: (typeof colorOptions)[number]) {
+    setColor(option);
+    setColorMode("single");
+    setIsCustomColor(false);
+    if (option.value !== "transparent") {
+      setCustomColor(option.value);
+      setColorCode(option.value);
+    }
+    setIsCreated(false);
+  }
+
+  function updateCustomColor(value: string) {
+    setColorCode(value);
+    setIsCustomColor(true);
+    setFormMessage("");
+    setIsCreated(false);
+    const normalized = normalizeHexColor(value);
+    if (normalized) {
+      setCustomColor(normalized);
+    }
+  }
+
+  function activateMonochromaticMode() {
+    const currentColor = (isCustomColor ? customColor : color.value === "transparent" ? "#FFFFFF" : color.value).toUpperCase();
+    setCustomColor(currentColor);
+    setColorCode(currentColor);
+    setColorMode("monochromatic");
+    setIsCustomColor(true);
+    setIsCreated(false);
+  }
+
+  function createProduct() {
+    const normalizedColor = normalizeHexColor(colorCode);
+    if (isCustomColor && !normalizedColor) {
+      setFormMessage("Revisa el código HEX: usa seis caracteres, por ejemplo #142B69.");
+      document.querySelector<HTMLInputElement>("#color-code")?.focus();
+      return;
+    }
+    if (isCustomColor && normalizedColor) {
+      setColorCode(normalizedColor);
+      setCustomColor(normalizedColor);
+    }
+    setFormMessage("");
+    setCreationKey((current) => current + 1);
+    setIsCreated(true);
   }
 
   function handleQuote(channel: "whatsapp" | "email") {
@@ -251,21 +373,34 @@ function App() {
 
           <div className="quote-card">
             <div className="quote-card__topline">
-              <span>CONFIGURADOR DE PIEZAS</span>
-              <span>PLÁSTICOS MERIDIONAL</span>
+              <div><span>DISEÑO DE PIEZAS</span><strong>Configura tu producto</strong></div>
+              <span className="designer-live"><i /> VISTA EN VIVO</span>
             </div>
-            <div className="quote-card__product">
-              <div className="quote-card__machine-image">
-                <img src="/images/injection-machine.png" alt="Máquina de inyección en la etapa de moldeado." loading="lazy" />
-                <span>ENTRA AL MOLDE</span>
+            <div className={`product-stage${isCreated ? " product-stage--created" : ""}`}>
+              <div className="product-stage__topline">
+                <span>{isCreated ? "PIEZA CONFIGURADA" : "VISTA PREVIA DE TU PIEZA"}</span>
+                <span className={`product-stage__status${isCreated ? " is-ready" : ""}`}><i />{isCreated ? "Lista para cotizar" : "Se actualiza al instante"}</span>
               </div>
-              <div className="quote-card__product-image">
-                <img src={product.image} alt={product.alt} className={product.imageClass ?? ""} key={product.image} />
-                <span className="quote-card__image-caption">SALE COMO PIEZA</span>
+              <div className="product-stage__canvas">
+                <div className="product-stage__machine">
+                  <img src="/images/injection-machine.png" alt="Máquina de inyección de plástico." loading="lazy" />
+                  <span>INYECCIÓN</span>
+                </div>
+                <span className="product-stage__connector" aria-hidden="true"><i /></span>
+                <div className={`product-stage__output${isCreated ? " is-created" : ""}`} key={`${product.id}-${creationKey}`}>
+                  <ProductModel
+                    productId={selectedProductId}
+                    color={baseColor}
+                    transparent={color.value === "transparent" && !isCustomColor}
+                  />
+                  <span>SALIDA DEL MOLDE</span>
+                </div>
+                <span className="product-stage__color" style={{ backgroundColor: color.value === "transparent" && !isCustomColor ? "rgba(255,255,255,.58)" : baseColor }} title={chosenColor} />
               </div>
-              <div className="quote-card__product-name">
-                <span>PIEZA SELECCIONADA</span>
-                <strong>{product.name}</strong>
+              <div className="product-stage__specs">
+                <div><span>PIEZA</span><strong>{product.name}</strong></div>
+                <div><span>MATERIAL</span><strong>{material}</strong></div>
+                <div><span>COLOR</span><strong><i style={{ backgroundColor: color.value === "transparent" && !isCustomColor ? "rgba(255,255,255,.58)" : baseColor }} />{chosenColor}</strong></div>
               </div>
             </div>
 
@@ -288,13 +423,13 @@ function App() {
 
             <div className="quote-fields">
               <label className="field-label" htmlFor="material">2. Material
-                <select id="material" value={material} onChange={(event) => setMaterial(event.target.value)}>
+                <select id="material" value={material} onChange={(event) => { setMaterial(event.target.value); setIsCreated(false); }}>
                   {materialOptions.map((option) => <option key={option}>{option}</option>)}
                 </select>
               </label>
-              <label className="field-label" htmlFor="quantity">4. Cantidad aproximada
+                <label className="field-label" htmlFor="quantity">Cantidad aproximada
                 <span className="quantity-input-wrap">
-                  <input id="quantity" type="number" inputMode="numeric" min="1" step="1" placeholder="Ej. 10.000" value={quantity} onChange={(event) => { setQuantity(event.target.value); setFormMessage(""); }} />
+                  <input id="quantity" type="number" inputMode="numeric" min="1" step="1" placeholder="Ej. 10.000" value={quantity} onChange={(event) => { setQuantity(event.target.value); setFormMessage(""); setIsCreated(false); }} />
                   <span>unidades</span>
                 </span>
               </label>
@@ -302,18 +437,22 @@ function App() {
 
             {selectedProductId === "other" && (
               <label className="field-label other-product-field" htmlFor="other-product">Describe la pieza
-                <input id="other-product" type="text" placeholder="¿Qué producto necesitas fabricar?" value={otherProductDetails} onChange={(event) => { setOtherProductDetails(event.target.value); setFormMessage(""); }} />
+                <input id="other-product" type="text" placeholder="¿Qué producto necesitas fabricar?" value={otherProductDetails} onChange={(event) => { setOtherProductDetails(event.target.value); setFormMessage(""); setIsCreated(false); }} />
               </label>
             )}
 
             <fieldset className="choice-fieldset color-fieldset">
-              <legend>3. Color</legend>
-              <div className="color-options">
+              <legend>3. Elige tu color</legend>
+              <div className="color-mode-tabs" role="group" aria-label="Modo de color">
+                <button type="button" className={colorMode === "single" ? "is-active" : ""} aria-pressed={colorMode === "single"} onClick={() => { setColorMode("single"); setIsCreated(false); }}>Un color</button>
+                <button type="button" className={colorMode === "monochromatic" ? "is-active" : ""} aria-pressed={colorMode === "monochromatic"} onClick={activateMonochromaticMode}>Gama monocromática</button>
+              </div>
+              {colorMode === "single" ? <div className="color-options">
                 {colorOptions.map((option) => (
                   <button
                     type="button"
                     className={`color-option${!isCustomColor && color.name === option.name ? " is-selected" : ""}`}
-                    onClick={() => { setColor(option); setIsCustomColor(false); }}
+                    onClick={() => choosePresetColor(option)}
                     aria-label={option.name}
                     aria-pressed={!isCustomColor && color.name === option.name}
                     key={option.name}
@@ -322,9 +461,21 @@ function App() {
                     <span>{option.name}</span>
                   </button>
                 ))}
-                <label className={`color-option color-option--custom${isCustomColor ? " is-selected" : ""}`}>
-                  <input type="color" value={customColor} onFocus={() => setIsCustomColor(true)} onChange={(event) => { setCustomColor(event.target.value); setIsCustomColor(true); }} aria-label="Elegir otro color" />
-                  <span>Otro color</span>
+              </div> : <div className="monochrome-swatches" aria-label="Tonos monocromáticos">
+                {monochromaticColors.map((shade) => (
+                  <button type="button" key={shade} className={`monochrome-swatch${isCustomColor && customColor === shade ? " is-selected" : ""}`} style={{ backgroundColor: shade }} aria-label={`Elegir tono ${shade}`} aria-pressed={isCustomColor && customColor === shade} onClick={() => updateCustomColor(shade)} />
+                ))}
+                <span className="color-mode-hint">Tonos de un mismo color</span>
+              </div>}
+              <div className="color-custom-controls">
+                <label className={`color-wheel${isCustomColor ? " is-selected" : ""}`} htmlFor="color-wheel" style={{ "--chosen-color": customColor } as React.CSSProperties}>
+                  <input id="color-wheel" type="color" value={customColor} onChange={(event) => updateCustomColor(event.target.value.toUpperCase())} aria-label="Abrir rueda de color" />
+                  <span className="color-wheel__swatch" />
+                  <span>Rueda de color</span>
+                </label>
+                <label className="color-code-field" htmlFor="color-code">
+                  <span>Código HEX</span>
+                  <input id="color-code" type="text" value={colorCode} maxLength={7} placeholder="#142B69" aria-invalid={isCustomColor && !normalizeHexColor(colorCode)} onChange={(event) => updateCustomColor(event.target.value)} />
                 </label>
               </div>
             </fieldset>
@@ -339,11 +490,21 @@ function App() {
             </div>
 
             {formMessage && <p className="form-message" role="status">{formMessage}</p>}
-            <div className="quote-actions">
-              <button className="button button--navy" onClick={() => handleQuote("whatsapp")}>Continuar por WhatsApp</button>
-              <button className="button button--outline" onClick={() => handleQuote("email")}>Preparar correo</button>
-            </div>
-            <p className="quote-footnote">Se abrirá un mensaje con tu selección para solicitar la cotización.</p>
+            {!isCreated ? (
+              <div className="create-product-step">
+                <button className="button button--navy create-product-button" onClick={createProduct}>Crear mi producto</button>
+                <p>Puedes dejar la cantidad por definir y completar la solicitud antes de cotizar.</p>
+              </div>
+            ) : (
+              <div className="quote-created" aria-live="polite">
+                <div className="quote-created__heading"><span className="quote-created__check">✓</span><div><strong>Tu producto está creado</strong><span>Revisa tu configuración antes de cotizar.</span></div></div>
+                <div className="quote-actions">
+                  <button className="button button--navy" onClick={() => handleQuote("whatsapp")}>Continuar por WhatsApp</button>
+                  <button className="button button--outline" onClick={() => handleQuote("email")}>Preparar correo</button>
+                </div>
+                <p className="quote-footnote">La selección se incluirá en el mensaje para solicitar la cotización.</p>
+              </div>
+            )}
           </div>
         </section>
 
