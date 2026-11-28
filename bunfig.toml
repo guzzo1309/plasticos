@@ -1,0 +1,3 @@
+# Expo/Metro necesita node_modules hoisted para resolver dependencias transitivas.
+[install]
+linker = "hoisted"

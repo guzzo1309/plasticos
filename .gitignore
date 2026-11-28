@@ -1,0 +1,14 @@
+node_modules/
+.turbo/
+dist/
+build/
+.expo/
+web-build/
+.env
+.env.local
+.env.*.local
+!.env.example
+.DS_Store
+*.log
+.idea/
+.vercel/

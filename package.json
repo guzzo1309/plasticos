@@ -1,0 +1,36 @@
+{
+  "name": "plasticos",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/backend",
+    "apps/mobile",
+    "apps/web",
+    "packages/contracts",
+    "packages/theme"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "eslint .",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "clean": "turbo run clean --force",
+    "backend": "bun run --cwd apps/backend dev",
+    "mobile": "bun run --cwd apps/mobile dev",
+    "web": "bun run --cwd apps/web dev",
+    "mobile:ios": "bun run --cwd apps/mobile ios",
+    "mobile:android": "bun run --cwd apps/mobile android"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "turbo": "^2.11.13",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
+  },
+  "packageManager": "bun@1.4.5",
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}
